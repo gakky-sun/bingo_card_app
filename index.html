@@ -1,0 +1,1632 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>忘年会スペシャル・ビンゴカード</title>
+    <style>
+        /* ==========================================
+           基本リセット・ベーススタイル（外部CSS不要の完全完結設計）
+           ========================================== */
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'Yu Gothic UI', 'Meiryo', system-ui, -apple-system, sans-serif;
+            background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #4c1d95 100%);
+            min-height: 100vh;
+            min-height: 100dvh;
+            color: #ffffff;
+            touch-action: manipulation;
+            /* ダブルタップズーム防止 */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px;
+        }
+
+        @media (min-width: 640px) {
+            body {
+                padding: 20px;
+            }
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        button,
+        select,
+        input {
+            font-family: inherit;
+        }
+
+        button {
+            cursor: pointer;
+            border: none;
+            background: none;
+            color: inherit;
+        }
+
+        .container-width {
+            width: 100%;
+            max-width: 448px;
+        }
+
+        /* ==========================================
+           紙吹雪用キャンバス
+           ========================================== */
+        #confetti-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 60;
+        }
+
+        /* ==========================================
+           期間外（開始前・終了後）オーバーレイ画面
+           ========================================== */
+        .overlay-screen {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.96);
+            z-index: 50;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            text-align: center;
+        }
+
+        .overlay-card {
+            background: #1e293b;
+            border: 2px solid #475569;
+            border-radius: 24px;
+            padding: 32px 24px;
+            max-width: 420px;
+            width: 100%;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
+        }
+
+        .overlay-icon {
+            font-size: 3rem;
+            margin-bottom: 16px;
+        }
+
+        .overlay-title {
+            font-size: 1.5rem;
+            font-weight: 900;
+            color: #fbbf24;
+            margin-bottom: 12px;
+        }
+
+        .overlay-text {
+            color: #cbd5e1;
+            font-size: 0.875rem;
+            line-height: 1.65;
+            margin-bottom: 20px;
+        }
+
+        .overlay-note {
+            font-size: 0.75rem;
+            color: #94a3b8;
+            background: rgba(15, 23, 42, 0.6);
+            padding: 12px;
+            border-radius: 12px;
+            line-height: 1.5;
+        }
+
+        /* ==========================================
+           ヘッダー
+           ========================================== */
+        .app-header {
+            text-align: center;
+            margin-bottom: 12px;
+        }
+
+        .security-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(6, 78, 59, 0.85);
+            border: 1px solid rgba(16, 185, 129, 0.5);
+            color: #6ee7b7;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 4px 12px;
+            border-radius: 9999px;
+            margin-bottom: 8px;
+        }
+
+        .security-badge svg {
+            width: 14px;
+            height: 14px;
+            color: #34d399;
+            flex-shrink: 0;
+        }
+
+        .app-title {
+            font-size: 1.6rem;
+            font-weight: 900;
+            letter-spacing: 0.05em;
+            background: linear-gradient(to right, #fcd34d, #fef08a, #fbbf24);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.4));
+        }
+
+        @media (min-width: 640px) {
+            .app-title {
+                font-size: 1.875rem;
+            }
+        }
+
+        .status-subtitle {
+            font-size: 0.78rem;
+            color: #c7d2fe;
+            margin-top: 4px;
+            font-weight: 700;
+        }
+
+        .status-subtitle.playing {
+            color: #fcd34d;
+            font-weight: 900;
+            animation: softPulse 1.5s infinite ease-in-out;
+        }
+
+        @keyframes softPulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.65;
+            }
+        }
+
+        /* ==========================================
+           準備・設定コントロールパネル
+           ========================================== */
+        .setup-panel {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 16px;
+            padding: 14px;
+            margin-bottom: 12px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+        }
+
+        .setup-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .field-label {
+            display: block;
+            font-size: 11px;
+            font-weight: 700;
+            color: #c7d2fe;
+            margin-bottom: 4px;
+        }
+
+        .select-box {
+            width: 100%;
+            background: rgba(15, 23, 42, 0.9);
+            border: 1px solid rgba(129, 140, 248, 0.5);
+            color: #ffffff;
+            font-size: 0.875rem;
+            font-weight: 700;
+            border-radius: 12px;
+            padding: 8px 10px;
+            outline: none;
+        }
+
+        .select-box:focus {
+            border-color: #fbbf24;
+        }
+
+        .action-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn-random {
+            flex: 1;
+            background: linear-gradient(to right, #06b6d4, #2563eb);
+            color: #ffffff;
+            font-weight: 900;
+            font-size: 0.875rem;
+            padding: 10px 12px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+            transition: transform 0.12s, filter 0.15s;
+        }
+
+        .btn-random:hover {
+            filter: brightness(1.1);
+        }
+
+        .btn-random:active {
+            transform: scale(0.96);
+        }
+
+        .btn-clear {
+            background: rgba(51, 65, 85, 0.85);
+            border: 1px solid rgba(100, 116, 139, 0.5);
+            color: #e2e8f0;
+            font-weight: 700;
+            font-size: 0.75rem;
+            padding: 10px 14px;
+            border-radius: 12px;
+            transition: transform 0.12s, background 0.15s;
+        }
+
+        .btn-clear:hover {
+            background: #475569;
+        }
+
+        .btn-clear:active {
+            transform: scale(0.96);
+        }
+
+        .setup-hint {
+            font-size: 11px;
+            color: rgba(199, 210, 254, 0.9);
+            text-align: center;
+            margin-top: 8px;
+        }
+
+        /* ==========================================
+           リーチ・ビンゴ バナー
+           ========================================== */
+        .alert-banner {
+            margin-bottom: 12px;
+            text-align: center;
+        }
+
+        .banner-box {
+            border-radius: 16px;
+            padding: 10px 16px;
+            animation: reachPop 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        .banner-bingo {
+            background: linear-gradient(to right, #db2777, #9333ea, #4f46e5);
+            border: 2px solid #fde047;
+            box-shadow: 0 0 25px rgba(236, 72, 153, 0.9);
+        }
+
+        .banner-reach {
+            background: linear-gradient(to right, #f59e0b, #ea580c, #dc2626);
+            border: 2px solid #fef08a;
+            box-shadow: 0 0 20px rgba(245, 158, 11, 0.9);
+        }
+
+        .banner-main-text {
+            font-size: 1.4rem;
+            font-weight: 900;
+            letter-spacing: 0.08em;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+        }
+
+        .banner-sub-text {
+            font-size: 0.75rem;
+            font-weight: 700;
+            margin-top: 2px;
+        }
+
+        @keyframes reachPop {
+            0% {
+                transform: scale(0.5) rotate(-4deg);
+                opacity: 0;
+            }
+
+            60% {
+                transform: scale(1.1) rotate(2deg);
+                opacity: 1;
+            }
+
+            100% {
+                transform: scale(1) rotate(0deg);
+                opacity: 1;
+            }
+        }
+
+        /* ==========================================
+           メインのビンゴカード盤面
+           ========================================== */
+        .board-wrapper {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            padding: 10px;
+            border-radius: 24px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+            margin-bottom: 14px;
+        }
+
+        @media (min-width: 640px) {
+            .board-wrapper {
+                padding: 14px;
+            }
+        }
+
+        .bingo-letters {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 6px;
+            margin-bottom: 6px;
+            text-align: center;
+            font-weight: 900;
+            font-size: 1.15rem;
+            color: #fcd34d;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+        }
+
+        .bingo-grid {
+            display: grid;
+            gap: 6px;
+        }
+
+        .bingo-grid.size-5 {
+            grid-template-columns: repeat(5, 1fr);
+        }
+
+        .bingo-grid.size-4 {
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+        }
+
+        @media (min-width: 640px) {
+
+            .bingo-letters,
+            .bingo-grid.size-5 {
+                gap: 8px;
+            }
+
+            .bingo-grid.size-4 {
+                gap: 10px;
+            }
+        }
+
+        /* ビンゴマス */
+        .bingo-cell {
+            aspect-ratio: 1 / 1;
+            border-radius: 14px;
+            border: 2px solid transparent;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 4px;
+            font-weight: 900;
+            text-align: center;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            position: relative;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+            line-height: 1.15;
+            transition: transform 0.22s cubic-bezier(0.175, 0.885, 0.32, 1.275),
+                background 0.2s, border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .bingo-cell:active {
+            transform: scale(0.92);
+        }
+
+        /* 文字サイズ自動調整 */
+        .text-lg-cell {
+            font-size: 1.15rem;
+        }
+
+        .text-md-cell {
+            font-size: 0.9rem;
+        }
+
+        .text-sm-cell {
+            font-size: 0.74rem;
+        }
+
+        .text-xs-cell {
+            font-size: 0.63rem;
+        }
+
+        @media (min-width: 640px) {
+            .text-lg-cell {
+                font-size: 1.3rem;
+            }
+
+            .text-md-cell {
+                font-size: 1rem;
+            }
+
+            .text-sm-cell {
+                font-size: 0.82rem;
+            }
+
+            .text-xs-cell {
+                font-size: 0.72rem;
+            }
+        }
+
+        /* マスの状態別カラー */
+        .cell-free {
+            background: linear-gradient(135deg, #fbbf24, #f97316);
+            border-color: #fef08a;
+            color: #ffffff;
+        }
+
+        .cell-setup-filled {
+            background: rgba(30, 41, 59, 0.82);
+            border-color: rgba(129, 140, 248, 0.6);
+            color: #ffffff;
+        }
+
+        .cell-setup-empty {
+            background: rgba(15, 23, 42, 0.52);
+            border: 2px dashed #64748b;
+            color: #94a3b8;
+        }
+
+        .cell-play-normal {
+            background: rgba(255, 255, 255, 0.92);
+            border-color: #c7d2fe;
+            color: #0f172a;
+        }
+
+        .cell-hit {
+            background: linear-gradient(135deg, #f59e0b 0%, #ea580c 50%, #dc2626 100%);
+            color: #ffffff;
+            border-color: #fde047;
+            box-shadow: 0 0 15px rgba(250, 204, 21, 0.8), inset 0 0 10px rgba(255, 255, 255, 0.45);
+            transform: scale(1.03);
+            z-index: 10;
+        }
+
+        .cell-bingo-line {
+            background: linear-gradient(135deg, #ec4899 0%, #8b5cf6 50%, #3b82f6 100%);
+            animation: rainbowPulse 1.5s infinite alternate;
+            border-color: #ffffff;
+            z-index: 15;
+        }
+
+        @keyframes rainbowPulse {
+            0% {
+                box-shadow: 0 0 15px #ec4899, 0 0 25px #8b5cf6;
+                transform: scale(1.03);
+            }
+
+            100% {
+                box-shadow: 0 0 25px #3b82f6, 0 0 40px #10b981;
+                transform: scale(1.07);
+            }
+        }
+
+        .edit-badge {
+            position: absolute;
+            top: 2px;
+            right: 4px;
+            font-size: 9px;
+            opacity: 0.6;
+        }
+
+        /* ==========================================
+           フッター操作エリア
+           ========================================== */
+        .app-footer {
+            margin-bottom: 8px;
+        }
+
+        .btn-confirm {
+            width: 100%;
+            background: linear-gradient(to right, #f59e0b, #f97316, #ef4444);
+            color: #ffffff;
+            font-weight: 900;
+            font-size: 1.05rem;
+            padding: 14px 20px;
+            border-radius: 16px;
+            border: 2px solid rgba(254, 240, 138, 0.6);
+            box-shadow: 0 0 20px rgba(245, 158, 11, 0.5);
+            transition: transform 0.12s, filter 0.15s;
+        }
+
+        .btn-confirm:hover {
+            filter: brightness(1.08);
+        }
+
+        .btn-confirm:active {
+            transform: scale(0.97);
+        }
+
+        .play-status-bar {
+            background: rgba(15, 23, 42, 0.72);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 16px;
+            padding: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.875rem;
+        }
+
+        .count-badges {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .badge-reach {
+            background: rgba(245, 158, 11, 0.2);
+            border: 1px solid #fbbf24;
+            color: #fcd34d;
+            padding: 4px 10px;
+            border-radius: 10px;
+            font-weight: 900;
+        }
+
+        .badge-bingo {
+            background: rgba(236, 72, 153, 0.2);
+            border: 1px solid #f472b6;
+            color: #f9a8d4;
+            padding: 4px 10px;
+            border-radius: 10px;
+            font-weight: 900;
+        }
+
+        .btn-unlock {
+            color: #94a3b8;
+            text-decoration: underline;
+            font-size: 0.75rem;
+            padding: 4px 8px;
+        }
+
+        .btn-unlock:hover {
+            color: #ffffff;
+        }
+
+        .play-hint {
+            font-size: 11px;
+            text-align: center;
+            color: #c7d2fe;
+            margin-top: 8px;
+        }
+
+        /* ==========================================
+           モーダル共通
+           ========================================== */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            z-index: 40;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .modal-backdrop.top-z {
+            z-index: 50;
+        }
+
+        .modal-card {
+            background: #1e293b;
+            border: 2px solid rgba(129, 140, 248, 0.5);
+            border-radius: 24px;
+            padding: 22px;
+            max-width: 380px;
+            width: 100%;
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.5);
+        }
+
+        .modal-card.warn-border {
+            border-color: rgba(251, 191, 36, 0.6);
+            text-align: center;
+        }
+
+        .modal-title {
+            font-size: 1.125rem;
+            font-weight: 900;
+            color: #fcd34d;
+            margin-bottom: 4px;
+        }
+
+        .modal-hint {
+            font-size: 0.75rem;
+            color: #cbd5e1;
+            margin-bottom: 12px;
+        }
+
+        .modal-input {
+            width: 100%;
+            background: #0f172a;
+            border: 2px solid #818cf8;
+            border-radius: 12px;
+            padding: 12px 16px;
+            color: #ffffff;
+            font-weight: 700;
+            font-size: 1.125rem;
+            text-align: center;
+            outline: none;
+            margin-bottom: 8px;
+        }
+
+        .modal-input:focus {
+            border-color: #fbbf24;
+        }
+
+        .input-error {
+            color: #fca5a5;
+            font-size: 0.75rem;
+            font-weight: 700;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        .quick-box {
+            margin-bottom: 14px;
+            margin-top: 6px;
+        }
+
+        .modal-btn-row {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            margin-top: 8px;
+        }
+
+        .btn-modal-primary {
+            flex: 1;
+            background: linear-gradient(to right, #f59e0b, #f97316);
+            color: #ffffff;
+            font-weight: 900;
+            padding: 10px 14px;
+            border-radius: 12px;
+        }
+
+        .btn-modal-secondary {
+            flex: 1;
+            background: #334155;
+            color: #ffffff;
+            font-weight: 700;
+            padding: 10px 14px;
+            border-radius: 12px;
+        }
+
+        .btn-modal-danger {
+            flex: 1;
+            background: #dc2626;
+            color: #ffffff;
+            font-weight: 700;
+            padding: 10px 14px;
+            border-radius: 12px;
+        }
+    </style>
+</head>
+
+<body>
+    <!-- 紙吹雪描画用キャンバス（外部ライブラリ不要） -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- ==========================================
+         1-A. 利用開始前（準備期間前）の表示画面
+         ========================================== -->
+    <div id="not-started-screen" class="overlay-screen hidden">
+        <div class="overlay-card">
+            <div class="overlay-icon">🎄⏳</div>
+            <h1 class="overlay-title">まだ利用期間前です</h1>
+            <p class="overlay-text">
+                忘年会ビンゴカードへのアクセスありがとうございます！<br>
+                このアプリは <strong>2026年12月8日（火）0:00</strong> から操作練習用として利用できます。
+            </p>
+            <div class="overlay-note">
+                ※本番は 12月11日（金）の忘年会当日です。12月8日以降に再度アクセスしてください。
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         1-B. 有効期限切れ（イベント終了後）の表示画面
+         ========================================== -->
+    <div id="expired-screen" class="overlay-screen hidden">
+        <div class="overlay-card">
+            <div class="overlay-icon">🍻🎄</div>
+            <h1 class="overlay-title">イベントは終了しました</h1>
+            <p class="overlay-text">
+                職場の忘年会ビンゴ大会へのご参加ありがとうございました！<br>
+                イベント管理のため、このビンゴカードの利用期間（2026年12月11日 23:59まで）は終了いたしました。
+            </p>
+            <div class="overlay-note">
+                ※外部通信や端末への永続的なデータ保存は一切行っておりませんので、そのままブラウザを閉じていただいて問題ありません。
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         ヘッダー（タイトル＆セキュリティ安心バッジ）
+         ========================================== -->
+    <header class="container-width app-header">
+        <div class="security-badge">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
+                    d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z">
+                </path>
+            </svg>
+            <span>通信ゼロ・完全スマホ内完結（タブを閉じるとデータ消去）</span>
+        </div>
+        <h1 class="app-title">🎉 忘年会 BINGO 🎉</h1>
+        <p id="status-subtitle" class="status-subtitle">
+            【準備中】マスを埋めて「確定」を押してね！
+        </p>
+    </header>
+
+    <!-- ==========================================
+         2. 準備・設定コントロールパネル（確定前のみ表示）
+         ========================================== -->
+    <section id="setup-panel" class="container-width setup-panel">
+        <div class="setup-grid">
+            <div>
+                <label for="theme-select" class="field-label">① テーマ選択</label>
+                <select id="theme-select" class="select-box">
+                    <option value="number">🔢 数字 (0〜75)</option>
+                    <option value="country">🌍 国名</option>
+                    <option value="okinawa">🌺 沖縄の市町村</option>
+                </select>
+            </div>
+            <div>
+                <label for="size-select" class="field-label">② マスの大きさ</label>
+                <select id="size-select" class="select-box">
+                    <option value="5">5 × 5 (中央FREE)</option>
+                    <option value="4">4 × 4 (FREEなし)</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="action-row">
+            <button id="random-btn" type="button" class="btn-random">
+                🎲 ランダム自動入力
+            </button>
+            <button id="clear-btn" type="button" class="btn-clear">
+                クリア
+            </button>
+        </div>
+        <p class="setup-hint">
+            💡 各マスをタップすると、好きな文字や数字に直接書き換えられます
+        </p>
+    </section>
+
+    <!-- ==========================================
+         3. リーチ・ビンゴ 盛り上げ演出バナー
+         ========================================== -->
+    <div id="alert-banner" class="container-width alert-banner hidden"></div>
+
+    <!-- ==========================================
+         4. メインのビンゴカード盤面
+         ========================================== -->
+    <main class="container-width board-wrapper">
+        <div id="bingo-letters" class="bingo-letters">
+            <div>B</div>
+            <div>I</div>
+            <div>N</div>
+            <div>G</div>
+            <div>O</div>
+        </div>
+        <div id="bingo-grid" class="bingo-grid size-5"></div>
+    </main>
+
+    <!-- ==========================================
+         5. フッター操作エリア
+         ========================================== -->
+    <footer class="container-width app-footer">
+        <div id="setup-footer">
+            <button id="confirm-btn" type="button" class="btn-confirm">
+                🔒 この内容で確定してスタート！
+            </button>
+        </div>
+
+        <div id="play-footer" class="hidden">
+            <div class="play-status-bar">
+                <div class="count-badges">
+                    <span class="badge-reach">
+                        リーチ: <span id="reach-count">0</span>
+                    </span>
+                    <span class="badge-bingo">
+                        ビンゴ: <span id="bingo-count">0</span>
+                    </span>
+                </div>
+                <button id="unlock-btn" type="button" class="btn-unlock">
+                    作り直す
+                </button>
+            </div>
+            <p class="play-hint">
+                ※発言された項目が出たら、マスをタップして色を光らせよう！
+            </p>
+        </div>
+    </footer>
+
+    <!-- ==========================================
+         6. マス直接編集用モーダル
+         ========================================== -->
+    <div id="edit-modal" class="modal-backdrop hidden">
+        <div class="modal-card">
+            <h3 class="modal-title">マスの内容を入力</h3>
+            <p id="edit-modal-hint" class="modal-hint">好きな数字や言葉を入力してください</p>
+
+            <input type="text" id="edit-input" class="modal-input" placeholder="ここに入力...">
+            <div id="edit-error" class="input-error hidden"></div>
+
+            <div id="quick-select-container" class="quick-box hidden">
+                <label for="quick-select" class="field-label">またはリストから選択：</label>
+                <select id="quick-select" class="select-box">
+                    <option value="">-- 候補から選ぶ --</option>
+                </select>
+            </div>
+
+            <div class="modal-btn-row">
+                <button id="edit-cancel" type="button" class="btn-modal-secondary">キャンセル</button>
+                <button id="edit-save" type="button" class="btn-modal-primary">決定</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         7. カスタム確認メッセージボックス
+         ========================================== -->
+    <div id="message-modal" class="modal-backdrop top-z hidden">
+        <div class="modal-card warn-border">
+            <div id="msg-icon" style="font-size: 2.25rem; margin-bottom: 8px;">⚠️</div>
+            <h3 id="msg-title" style="font-size: 1.125rem; font-weight: 900; color: #fff; margin-bottom: 8px;">確認</h3>
+            <p id="msg-body" style="font-size: 0.875rem; color: #cbd5e1; margin-bottom: 18px; line-height: 1.6;"></p>
+            <div id="msg-buttons" class="modal-btn-row"></div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         JavaScript ロジック＆内蔵データ
+         ========================================== -->
+    <script>
+        /**
+         * 【利用期間の設定（日本時間 JST）】
+         * 練習期間開始: 2026年12月8日（火）00:00:00
+         * 利用終了日時: 2026年12月12日（土）00:00:00（＝11日 23:59:59 まで利用可能）
+         */
+        const START_DATE = '2026-12-08T00:00:00+09:00';
+        const EXPIRATION_DATE = '2026-12-12T00:00:00+09:00';
+
+        // タブを閉じるまで状態を保持するためのストレージキー
+        const STORAGE_KEY = 'bonenkai_bingo_session_v1';
+
+        // ==========================================
+        // アプリ内蔵データ（外部通信ゼロ）
+        // ==========================================
+        const DATA_COUNTRIES = [
+            "日本", "韓国", "中国", "台湾", "タイ", "ベトナム", "フィリピン", "インドネシア",
+            "マレーシア", "シンガポール", "インド", "ネパール", "モンゴル", "カンボジア",
+            "ラオス", "ミャンマー", "スリランカ", "サウジアラビア", "UAE", "トルコ",
+            "イギリス", "フランス", "ドイツ", "イタリア", "スペイン", "ポルトガル", "オランダ",
+            "ベルギー", "スイス", "オーストリア", "スウェーデン", "ノルウェー", "フィンランド",
+            "デンマーク", "ポーランド", "チェコ", "ハンガリー", "ギリシャ", "アイルランド", "クロアチア",
+            "アメリカ", "カナダ", "メキシコ", "ブラジル", "アルゼンチン", "ペルー", "チリ",
+            "コロンビア", "キューバ", "ジャマイカ", "コスタリカ", "パナマ", "ボリビア", "ウルグアイ",
+            "オーストラリア", "ニュージーランド", "フィジー", "パラオ", "エジプト", "南アフリカ",
+            "ケニア", "モロッコ", "タンザニア", "ガーナ", "ナイジェリア", "マダガスカル", "チュニジア"
+        ];
+
+        // 沖縄県 全41市町村リスト
+        const DATA_OKINAWA = [
+            "那覇市", "宜野湾市", "石垣市", "浦添市", "名護市", "糸満市", "沖縄市", "豊見城市",
+            "うるま市", "宮古島市", "南城市", "国頭村", "大宜味村", "東村", "今帰仁村", "本部町",
+            "恩納村", "宜野座村", "金武町", "伊江村", "読谷村", "嘉手納町", "北谷町", "北中城村",
+            "中城村", "西原町", "与那原町", "南風原町", "渡嘉敷村", "座間味村", "粟国村", "渡名喜村",
+            "南大東村", "北大東村", "伊平屋村", "伊是名村", "久米島町", "八重瀬町", "多良間村",
+            "竹富町", "与那国町"
+        ];
+
+        // ==========================================
+        // アプリの状態管理
+        // ==========================================
+        let state = {
+            theme: 'number',      // 'number' | 'country' | 'okinawa'
+            size: 5,              // 5 または 4
+            isLocked: false,      // 確定済み（プレイ中）かどうか
+            cells: [],            // { value: string, isHit: boolean, isFree: boolean }
+            editingIndex: null,   // 現在編集中のマス番号
+            prevBingoCount: 0,    // 前回のビンゴ数
+            prevReachCount: 0     // 前回のリーチ数
+        };
+
+        // ==========================================
+        // 初期化処理
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            if (checkAccessPeriod()) return;
+
+            setupEventListeners();
+
+            // リロード時のトラブル防止：セッションストレージから復元を試みる
+            if (!loadSessionState()) {
+                initBoard();
+                fillRandom();
+            }
+        });
+
+        // 利用可能期間の判定（開始前・終了後はロック）
+        function checkAccessPeriod() {
+            const now = new Date();
+            const start = new Date(START_DATE);
+            const exp = new Date(EXPIRATION_DATE);
+
+            if (now < start) {
+                document.getElementById('not-started-screen').classList.remove('hidden');
+                return true;
+            }
+            if (now >= exp) {
+                document.getElementById('expired-screen').classList.remove('hidden');
+                return true;
+            }
+            return false;
+        }
+
+        // セッションストレージへ保存（タブを閉じると自動削除）
+        function saveSessionState() {
+            try {
+                const payload = {
+                    theme: state.theme,
+                    size: state.size,
+                    isLocked: state.isLocked,
+                    cells: state.cells,
+                    prevBingoCount: state.prevBingoCount,
+                    prevReachCount: state.prevReachCount
+                };
+                sessionStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+            } catch (e) {
+                // プライベートブラウジング等でストレージが使えない場合は何もしない
+            }
+        }
+
+        // セッションストレージから復元
+        function loadSessionState() {
+            try {
+                const raw = sessionStorage.getItem(STORAGE_KEY);
+                if (!raw) return false;
+
+                const saved = JSON.parse(raw);
+                if (!saved || !Array.isArray(saved.cells) || saved.cells.length === 0) {
+                    return false;
+                }
+
+                state.theme = saved.theme || 'number';
+                state.size = saved.size === 4 ? 4 : 5;
+                state.isLocked = Boolean(saved.isLocked);
+                state.cells = saved.cells;
+                state.prevBingoCount = saved.prevBingoCount || 0;
+                state.prevReachCount = saved.prevReachCount || 0;
+
+                document.getElementById('theme-select').value = state.theme;
+                document.getElementById('size-select').value = String(state.size);
+
+                if (state.isLocked) {
+                    applyPlayingUI();
+                    evaluateBingoStatus(true); // 復元時は紙吹雪を飛ばさない
+                } else {
+                    renderBoard();
+                }
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        // ==========================================
+        // イベントリスナー設定
+        // ==========================================
+        function setupEventListeners() {
+            // テーマ変更
+            document.getElementById('theme-select').addEventListener('change', (e) => {
+                state.theme = e.target.value;
+                initBoard();
+                fillRandom();
+            });
+
+            // サイズ変更 (5x5 / 4x4)
+            document.getElementById('size-select').addEventListener('change', (e) => {
+                state.size = parseInt(e.target.value, 10);
+                initBoard();
+                fillRandom();
+            });
+
+            // ランダム自動入力ボタン
+            document.getElementById('random-btn').addEventListener('click', () => {
+                fillRandom();
+            });
+
+            // クリアボタン
+            document.getElementById('clear-btn').addEventListener('click', () => {
+                initBoard();
+                saveSessionState();
+                renderBoard();
+            });
+
+            // 確定スタートボタン
+            document.getElementById('confirm-btn').addEventListener('click', () => {
+                const hasEmpty = state.cells.some(c => !c.isFree && (!c.value || c.value.trim() === ''));
+                if (hasEmpty) {
+                    showMessage(
+                        '未入力のマスがあります',
+                        'すべてのマスに数字や文字を入れてから確定してください。（「ランダム自動入力」を使うと一瞬で埋まります！）',
+                        [{ text: 'OK', style: 'primary' }]
+                    );
+                    return;
+                }
+
+                const values = state.cells.filter(c => !c.isFree).map(c => c.value.trim());
+                const uniqueValues = new Set(values);
+                if (uniqueValues.size !== values.length) {
+                    showMessage(
+                        '同じ内容のマスがあります',
+                        '重複しているマスがありますが、このままビンゴを開始してもよろしいですか？',
+                        [
+                            { text: '修正する', style: 'secondary' },
+                            { text: 'このまま開始！', style: 'primary', action: startGame }
+                        ]
+                    );
+                    return;
+                }
+
+                startGame();
+            });
+
+            // 作り直すボタン
+            document.getElementById('unlock-btn').addEventListener('click', () => {
+                showMessage(
+                    'カードを作り直しますか？',
+                    '現在開いているマスの記録はリセットされ、編集画面に戻ります。',
+                    [
+                        { text: 'キャンセル', style: 'secondary' },
+                        { text: '作り直す', style: 'danger', action: resetToSetup }
+                    ]
+                );
+            });
+
+            // 編集モーダルのボタン・キーボード・背景タップ
+            document.getElementById('edit-cancel').addEventListener('click', closeEditModal);
+            document.getElementById('edit-save').addEventListener('click', saveEditModal);
+            document.getElementById('edit-modal').addEventListener('click', (e) => {
+                if (e.target.id === 'edit-modal') closeEditModal();
+            });
+
+            document.getElementById('quick-select').addEventListener('change', (e) => {
+                if (e.target.value) {
+                    document.getElementById('edit-input').value = e.target.value;
+                    document.getElementById('edit-error').classList.add('hidden');
+                }
+            });
+
+            // 日本語変換中のEnter誤確定を防止
+            document.getElementById('edit-input').addEventListener('keydown', (e) => {
+                if (e.isComposing || e.keyCode === 229) return;
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    saveEditModal();
+                }
+            });
+
+            // Escキーでモーダルを閉じる
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    if (!document.getElementById('edit-modal').classList.contains('hidden')) {
+                        closeEditModal();
+                    }
+                    if (!document.getElementById('message-modal').classList.contains('hidden')) {
+                        document.getElementById('message-modal').classList.add('hidden');
+                    }
+                }
+            });
+        }
+
+        // ==========================================
+        // 盤面の初期化・ランダム生成ロジック
+        // ==========================================
+        function initBoard() {
+            const totalCells = state.size * state.size;
+            const centerIndex = state.size === 5 ? 12 : -1;
+
+            state.cells = [];
+            for (let i = 0; i < totalCells; i++) {
+                if (i === centerIndex) {
+                    state.cells.push({ value: 'FREE', isHit: true, isFree: true });
+                } else {
+                    state.cells.push({ value: '', isHit: false, isFree: false });
+                }
+            }
+        }
+
+        function fillRandom() {
+            const totalCells = state.size * state.size;
+            const centerIndex = state.size === 5 ? 12 : -1;
+            let pool = [];
+
+            if (state.theme === 'number') {
+                if (state.size === 5) {
+                    // B列のみ 0〜15、以降は 16〜30, 31〜45, 46〜60, 61〜75
+                    for (let col = 0; col < 5; col++) {
+                        const min = col === 0 ? 0 : col * 15 + 1;
+                        const max = (col + 1) * 15;
+                        const range = Array.from({ length: max - min + 1 }, (_, k) => String(min + k));
+                        const colNums = shuffleArray(range);
+                        for (let row = 0; row < 5; row++) {
+                            const idx = row * 5 + col;
+                            if (idx !== centerIndex) {
+                                state.cells[idx].value = colNums[row];
+                            }
+                        }
+                    }
+                    saveSessionState();
+                    renderBoard();
+                    return;
+                } else {
+                    // 4x4 は 0〜75 からランダム抽出
+                    pool = Array.from({ length: 76 }, (_, k) => String(k));
+                }
+            } else if (state.theme === 'country') {
+                pool = [...DATA_COUNTRIES];
+            } else if (state.theme === 'okinawa') {
+                pool = [...DATA_OKINAWA];
+            }
+
+            const shuffled = shuffleArray(pool);
+            let poolIdx = 0;
+            for (let i = 0; i < totalCells; i++) {
+                if (i !== centerIndex) {
+                    state.cells[i].value = shuffled[poolIdx];
+                    poolIdx++;
+                }
+            }
+
+            saveSessionState();
+            renderBoard();
+        }
+
+        // フィッシャー–イェーツ法によるシャッフル
+        function shuffleArray(array) {
+            const arr = [...array];
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        // ==========================================
+        // 画面描画
+        // ==========================================
+        function renderBoard(bingoLines = []) {
+            const gridEl = document.getElementById('bingo-grid');
+            const lettersEl = document.getElementById('bingo-letters');
+
+            if (state.size === 5) {
+                gridEl.className = 'bingo-grid size-5';
+                lettersEl.classList.remove('hidden');
+            } else {
+                gridEl.className = 'bingo-grid size-4';
+                lettersEl.classList.add('hidden');
+            }
+
+            const bingoCellIndices = new Set();
+            bingoLines.forEach(line => line.forEach(idx => bingoCellIndices.add(idx)));
+
+            gridEl.innerHTML = '';
+
+            state.cells.forEach((cell, index) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+
+                // 文字数に応じたサイズ調整
+                let textSizeClass = 'text-lg-cell';
+                if (cell.value.length >= 6) {
+                    textSizeClass = 'text-xs-cell';
+                } else if (cell.value.length >= 4) {
+                    textSizeClass = 'text-sm-cell';
+                } else if (cell.value.length === 3) {
+                    textSizeClass = 'text-md-cell';
+                }
+
+                let stateClass = '';
+                if (cell.isFree) {
+                    stateClass = 'cell-free';
+                    if (bingoCellIndices.has(index)) stateClass += ' cell-bingo-line';
+                } else if (state.isLocked) {
+                    if (cell.isHit) {
+                        stateClass = 'cell-hit';
+                        if (bingoCellIndices.has(index)) stateClass += ' cell-bingo-line';
+                    } else {
+                        stateClass = 'cell-play-normal';
+                    }
+                } else {
+                    stateClass = cell.value ? 'cell-setup-filled' : 'cell-setup-empty';
+                }
+
+                btn.className = `bingo-cell ${textSizeClass} ${stateClass}`;
+                btn.textContent = cell.value || '＋';
+
+                if (!state.isLocked && !cell.isFree) {
+                    const editBadge = document.createElement('span');
+                    editBadge.className = 'edit-badge';
+                    editBadge.textContent = '✎';
+                    btn.appendChild(editBadge);
+                }
+
+                btn.addEventListener('click', () => handleCellClick(index));
+                gridEl.appendChild(btn);
+            });
+        }
+
+        // ==========================================
+        // マスタップ時の動作
+        // ==========================================
+        function handleCellClick(index) {
+            const cell = state.cells[index];
+            if (cell.isFree) return;
+
+            if (!state.isLocked) {
+                openEditModal(index);
+            } else {
+                cell.isHit = !cell.isHit;
+                if (navigator.vibrate) {
+                    navigator.vibrate(cell.isHit ? 40 : 15);
+                }
+                evaluateBingoStatus(false);
+                saveSessionState();
+            }
+        }
+
+        // ==========================================
+        // ゲーム開始・リセット処理
+        // ==========================================
+        function applyPlayingUI() {
+            document.getElementById('setup-panel').classList.add('hidden');
+            document.getElementById('setup-footer').classList.add('hidden');
+            document.getElementById('play-footer').classList.remove('hidden');
+
+            const sub = document.getElementById('status-subtitle');
+            sub.textContent = '🔥 大会開催中！出た項目をタップしよう！ 🔥';
+            sub.className = 'status-subtitle playing';
+        }
+
+        function startGame() {
+            state.isLocked = true;
+            state.prevBingoCount = 0;
+            state.prevReachCount = 0;
+
+            applyPlayingUI();
+            state.cells.forEach(c => { if (c.isFree) c.isHit = true; });
+
+            evaluateBingoStatus(false);
+            saveSessionState();
+        }
+
+        function resetToSetup() {
+            state.isLocked = false;
+            state.prevBingoCount = 0;
+            state.prevReachCount = 0;
+            state.cells.forEach(c => {
+                c.isHit = c.isFree;
+            });
+
+            document.getElementById('setup-panel').classList.remove('hidden');
+            document.getElementById('setup-footer').classList.remove('hidden');
+            document.getElementById('play-footer').classList.add('hidden');
+            document.getElementById('alert-banner').classList.add('hidden');
+
+            const sub = document.getElementById('status-subtitle');
+            sub.textContent = '【準備中】マスを埋めて「確定」を押してね！';
+            sub.className = 'status-subtitle';
+
+            saveSessionState();
+            renderBoard();
+        }
+
+        // ==========================================
+        // リーチ＆ビンゴ判定と演出
+        // ==========================================
+        function evaluateBingoStatus(isRestore) {
+            const N = state.size;
+            const lines = [];
+
+            for (let r = 0; r < N; r++) {
+                const row = [];
+                for (let c = 0; c < N; c++) row.push(r * N + c);
+                lines.push(row);
+            }
+            for (let c = 0; c < N; c++) {
+                const col = [];
+                for (let r = 0; r < N; r++) col.push(r * N + c);
+                lines.push(col);
+            }
+            const diag1 = [];
+            for (let i = 0; i < N; i++) diag1.push(i * N + i);
+            lines.push(diag1);
+
+            const diag2 = [];
+            for (let i = 0; i < N; i++) diag2.push(i * N + (N - 1 - i));
+            lines.push(diag2);
+
+            const bingoLines = [];
+            let reachCount = 0;
+
+            lines.forEach(line => {
+                const hitCount = line.filter(idx => state.cells[idx].isHit).length;
+                if (hitCount === N) {
+                    bingoLines.push(line);
+                } else if (hitCount === N - 1) {
+                    reachCount++;
+                }
+            });
+
+            const bingoCount = bingoLines.length;
+            document.getElementById('reach-count').textContent = reachCount;
+            document.getElementById('bingo-count').textContent = bingoCount;
+
+            const banner = document.getElementById('alert-banner');
+
+            if (bingoCount > 0) {
+                banner.classList.remove('hidden');
+                banner.innerHTML = '';
+                const box = document.createElement('div');
+                box.className = 'banner-box banner-bingo';
+                const mainTxt = document.createElement('div');
+                mainTxt.className = 'banner-main-text';
+                mainTxt.style.color = '#fde047';
+                mainTxt.textContent = `🎊 BINGO!! (${bingoCount}ライン) 🎊`;
+                const subTxt = document.createElement('div');
+                subTxt.className = 'banner-sub-text';
+                subTxt.textContent = 'おめでとうございます！大きな声で「ビンゴ！」';
+                box.appendChild(mainTxt);
+                box.appendChild(subTxt);
+                banner.appendChild(box);
+
+                if (!isRestore && bingoCount > state.prevBingoCount) {
+                    triggerConfetti(true);
+                    if (navigator.vibrate) navigator.vibrate([100, 50, 100, 50, 200]);
+                }
+            } else if (reachCount > 0) {
+                banner.classList.remove('hidden');
+                banner.innerHTML = '';
+                const box = document.createElement('div');
+                box.className = 'banner-box banner-reach';
+                const mainTxt = document.createElement('div');
+                mainTxt.className = 'banner-main-text';
+                mainTxt.textContent = '⚡ リーチ！！ (あと1個！) ⚡';
+                const subTxt = document.createElement('div');
+                subTxt.className = 'banner-sub-text';
+                subTxt.style.color = '#fef08a';
+                subTxt.textContent = `現在 ${reachCount} ヶ所リーチ中！ドキドキ…！`;
+                box.appendChild(mainTxt);
+                box.appendChild(subTxt);
+                banner.appendChild(box);
+
+                if (!isRestore && reachCount > state.prevReachCount) {
+                    triggerConfetti(false);
+                    if (navigator.vibrate) navigator.vibrate([80, 40, 80]);
+                }
+            } else {
+                banner.classList.add('hidden');
+            }
+
+            state.prevBingoCount = bingoCount;
+            state.prevReachCount = reachCount;
+
+            renderBoard(bingoLines);
+        }
+
+        // ==========================================
+        // 自前・軽量 紙吹雪アニメーション（外部CDN不使用）
+        // ==========================================
+        let confettiParticles = [];
+        let confettiAnimId = null;
+
+        function triggerConfetti(isBigBingo) {
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+
+            const colors = ['#fde047', '#ec4899', '#38bdf8', '#34d399', '#fb923c', '#a78bfa'];
+            const count = isBigBingo ? 100 : 40;
+            const originY = canvas.height * (isBigBingo ? 0.55 : 0.65);
+
+            for (let i = 0; i < count; i++) {
+                const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.4;
+                const speed = (isBigBingo ? 10 : 7) + Math.random() * 8;
+                confettiParticles.push({
+                    x: canvas.width / 2 + (Math.random() - 0.5) * 40,
+                    y: originY,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    size: 6 + Math.random() * 6,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    rot: Math.random() * Math.PI * 2,
+                    vRot: (Math.random() - 0.5) * 0.25,
+                    life: 1.0
+                });
+            }
+
+            if (!confettiAnimId) {
+                animateConfetti();
+            }
+        }
+
+        function animateConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            confettiParticles.forEach(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.28; // 重力
+                p.vx *= 0.99; // 空気抵抗
+                p.rot += p.vRot;
+                p.life -= 0.012;
+
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.life);
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.rot);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+                ctx.restore();
+            });
+
+            confettiParticles = confettiParticles.filter(p => p.life > 0 && p.y < canvas.height + 20);
+
+            if (confettiParticles.length > 0) {
+                confettiAnimId = requestAnimationFrame(animateConfetti);
+            } else {
+                confettiAnimId = null;
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+        }
+
+        // ==========================================
+        // マス直接編集モーダル制御
+        // ==========================================
+        function openEditModal(index) {
+            state.editingIndex = index;
+            const cell = state.cells[index];
+            const input = document.getElementById('edit-input');
+            const hint = document.getElementById('edit-modal-hint');
+            const errEl = document.getElementById('edit-error');
+            const quickContainer = document.getElementById('quick-select-container');
+            const quickSelect = document.getElementById('quick-select');
+
+            input.value = cell.value;
+            errEl.classList.add('hidden');
+            errEl.textContent = '';
+
+            if (state.theme === 'number') {
+                input.type = 'number';
+                input.inputMode = 'numeric';
+                input.min = '0';
+                input.max = '75';
+                hint.textContent = '0〜75の整数を入力してください';
+                quickContainer.classList.add('hidden');
+            } else {
+                input.type = 'text';
+                input.inputMode = 'text';
+                input.removeAttribute('min');
+                input.removeAttribute('max');
+                quickContainer.classList.remove('hidden');
+                quickSelect.innerHTML = '<option value="">-- 候補から選ぶ --</option>';
+
+                let list = [];
+                if (state.theme === 'country') {
+                    hint.textContent = '国名を入力、または下のリストから選択';
+                    list = DATA_COUNTRIES;
+                } else {
+                    hint.textContent = '沖縄の市町村名を入力、またはリストから選択';
+                    list = DATA_OKINAWA;
+                }
+
+                list.forEach(item => {
+                    const opt = document.createElement('option');
+                    opt.value = item;
+                    opt.textContent = item;
+                    quickSelect.appendChild(opt);
+                });
+            }
+
+            document.getElementById('edit-modal').classList.remove('hidden');
+            setTimeout(() => input.focus(), 100);
+        }
+
+        function closeEditModal() {
+            document.getElementById('edit-modal').classList.add('hidden');
+            state.editingIndex = null;
+        }
+
+        function saveEditModal() {
+            if (state.editingIndex === null) return;
+            const val = document.getElementById('edit-input').value.trim();
+            const errEl = document.getElementById('edit-error');
+
+            // 数字モード時は 0〜75 の整数のみ許可
+            if (state.theme === 'number' && val !== '') {
+                if (!/^\d+$/.test(val)) {
+                    errEl.textContent = '0〜75の半角整数で入力してください';
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+                const num = parseInt(val, 10);
+                if (num < 0 || num > 75) {
+                    errEl.textContent = '数字は 0〜75 の範囲で入力してください';
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+                state.cells[state.editingIndex].value = String(num);
+            } else {
+                state.cells[state.editingIndex].value = val;
+            }
+
+            closeEditModal();
+            saveSessionState();
+            renderBoard();
+        }
+
+        // ==========================================
+        // カスタムメッセージモーダル
+        // ==========================================
+        function showMessage(title, body, buttons) {
+            document.getElementById('msg-title').textContent = title;
+            document.getElementById('msg-body').textContent = body;
+            const btnContainer = document.getElementById('msg-buttons');
+            btnContainer.innerHTML = '';
+
+            buttons.forEach(b => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = b.text;
+                if (b.style === 'primary') {
+                    btn.className = 'btn-modal-primary';
+                } else if (b.style === 'danger') {
+                    btn.className = 'btn-modal-danger';
+                } else {
+                    btn.className = 'btn-modal-secondary';
+                }
+                btn.addEventListener('click', () => {
+                    document.getElementById('message-modal').classList.add('hidden');
+                    if (b.action) b.action();
+                });
+                btnContainer.appendChild(btn);
+            });
+
+            document.getElementById('message-modal').classList.remove('hidden');
+        }
+    </script>
+</body>
+
+</html>
