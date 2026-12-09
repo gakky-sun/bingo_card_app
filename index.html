@@ -293,6 +293,19 @@
             margin-top: 8px;
         }
 
+        .duplicate-warning-banner {
+            margin-top: 10px;
+            padding: 8px 12px;
+            background: rgba(245, 158, 11, 0.2);
+            border: 1px solid #fbbf24;
+            border-radius: 10px;
+            color: #fef08a;
+            font-size: 12px;
+            font-weight: 700;
+            line-height: 1.45;
+            text-align: center;
+        }
+
         /* ==========================================
            リーチ・ビンゴ バナー
            ========================================== */
@@ -486,6 +499,11 @@
             background: rgba(15, 23, 42, 0.52);
             border: 2px dashed #64748b;
             color: #94a3b8;
+        }
+
+        .cell-duplicate {
+            border-color: #fbbf24 !important;
+            box-shadow: 0 0 12px rgba(251, 191, 36, 0.65), inset 0 0 8px rgba(251, 191, 36, 0.25);
         }
 
         .cell-play-normal {
@@ -685,6 +703,18 @@
             text-align: center;
         }
 
+        .input-warning {
+            color: #fcd34d;
+            background: rgba(245, 158, 11, 0.16);
+            border: 1px solid rgba(251, 191, 36, 0.5);
+            border-radius: 8px;
+            padding: 6px 10px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
         .quick-box {
             margin-bottom: 14px;
             margin-top: 6px;
@@ -793,6 +823,7 @@
                     <option value="number">🔢 数字 (0〜75)</option>
                     <option value="country">🌍 国名</option>
                     <option value="okinawa">🌺 沖縄の市町村</option>
+                    <option value="fruit">🍎 くだもの</option>
                 </select>
             </div>
             <div>
@@ -815,6 +846,7 @@
         <p class="setup-hint">
             💡 各マスをタップすると、好きな文字や数字に直接書き換えられます
         </p>
+        <div id="duplicate-warning" class="duplicate-warning-banner hidden"></div>
     </section>
 
     <!-- ==========================================
@@ -876,6 +908,7 @@
 
             <input type="text" id="edit-input" class="modal-input" placeholder="ここに入力...">
             <div id="edit-error" class="input-error hidden"></div>
+            <div id="edit-warning" class="input-warning hidden"></div>
 
             <div id="quick-select-container" class="quick-box hidden">
                 <label for="quick-select" class="field-label">またはリストから選択：</label>
@@ -944,11 +977,23 @@
             "竹富町", "与那国町"
         ];
 
+        // くだものリスト（日本国内で販売・日本人がよく知っているくだもの）
+        const DATA_FRUITS = [
+            "りんご", "みかん", "バナナ", "いちご", "ぶどう", "もも", "なし", "すいか",
+            "メロン", "キウイ", "パイナップル", "マンゴー", "さくらんぼ", "かき", "びわ", "いちじく",
+            "レモン", "グレープフルーツ", "オレンジ", "ゆず", "すだち", "かぼす", "シークワーサー", "ライム",
+            "ブルーベリー", "ラズベリー", "クランベリー", "ざくろ", "パパイヤ", "ドラゴンフルーツ",
+            "パッションフルーツ", "グァバ", "ライチ", "ココナッツ", "マンゴスチン", "アセロラ",
+            "ドリアン", "スターフルーツ", "すもも", "プルーン", "あんず", "うめ",
+            "きんかん", "いよかん", "はっさく", "デコポン", "ぽんかん", "ぶんたん",
+            "たんかん", "ラ・フランス", "マスカット", "巨峰", "くり", "あけび", "かりん"
+        ];
+
         // ==========================================
         // アプリの状態管理
         // ==========================================
         let state = {
-            theme: 'number',      // 'number' | 'country' | 'okinawa'
+            theme: 'number',      // 'number' | 'country' | 'okinawa' | 'fruit'
             size: 5,              // 5 または 4
             isLocked: false,      // 確定済み（プレイ中）かどうか
             cells: [],            // { value: string, isHit: boolean, isFree: boolean }
@@ -1121,7 +1166,14 @@
                 if (e.target.value) {
                     document.getElementById('edit-input').value = e.target.value;
                     document.getElementById('edit-error').classList.add('hidden');
+                    updateEditDuplicateWarning();
                 }
+            });
+
+            // 入力中のリアルタイム重複チェック
+            document.getElementById('edit-input').addEventListener('input', () => {
+                document.getElementById('edit-error').classList.add('hidden');
+                updateEditDuplicateWarning();
             });
 
             // 日本語変換中のEnter誤確定を防止
@@ -1194,6 +1246,8 @@
                 pool = [...DATA_COUNTRIES];
             } else if (state.theme === 'okinawa') {
                 pool = [...DATA_OKINAWA];
+            } else if (state.theme === 'fruit') {
+                pool = [...DATA_FRUITS];
             }
 
             const shuffled = shuffleArray(pool);
@@ -1237,6 +1291,9 @@
             const bingoCellIndices = new Set();
             bingoLines.forEach(line => line.forEach(idx => bingoCellIndices.add(idx)));
 
+            const duplicateValues = !state.isLocked ? findDuplicateValues() : new Set();
+            updateDuplicateWarningBanner(duplicateValues);
+
             gridEl.innerHTML = '';
 
             state.cells.forEach((cell, index) => {
@@ -1266,6 +1323,9 @@
                     }
                 } else {
                     stateClass = cell.value ? 'cell-setup-filled' : 'cell-setup-empty';
+                    if (cell.value && duplicateValues.has(cell.value.trim())) {
+                        stateClass += ' cell-duplicate';
+                    }
                 }
 
                 btn.className = `bingo-cell ${textSizeClass} ${stateClass}`;
@@ -1547,9 +1607,12 @@
                 if (state.theme === 'country') {
                     hint.textContent = '国名を入力、または下のリストから選択';
                     list = DATA_COUNTRIES;
-                } else {
+                } else if (state.theme === 'okinawa') {
                     hint.textContent = '沖縄の市町村名を入力、またはリストから選択';
                     list = DATA_OKINAWA;
+                } else {
+                    hint.textContent = 'くだものの名前を入力、またはリストから選択';
+                    list = DATA_FRUITS;
                 }
 
                 list.forEach(item => {
@@ -1560,6 +1623,7 @@
                 });
             }
 
+            updateEditDuplicateWarning();
             document.getElementById('edit-modal').classList.remove('hidden');
             setTimeout(() => input.focus(), 100);
         }
@@ -1569,10 +1633,76 @@
             state.editingIndex = null;
         }
 
+        // 重複している値の一覧をSetで返す
+        function findDuplicateValues() {
+            const counts = new Map();
+            state.cells.forEach(c => {
+                if (c.isFree) return;
+                const val = c.value.trim();
+                if (!val) return;
+                counts.set(val, (counts.get(val) || 0) + 1);
+            });
+            const duplicates = new Set();
+            counts.forEach((count, val) => {
+                if (count > 1) duplicates.add(val);
+            });
+            return duplicates;
+        }
+
+        // 準備画面の重複注意バナーを更新
+        function updateDuplicateWarningBanner(duplicateValues) {
+            const banner = document.getElementById('duplicate-warning');
+            if (!state.isLocked && duplicateValues.size > 0) {
+                const listText = Array.from(duplicateValues).map(v => `「${v}」`).join(' ');
+                banner.textContent = `⚠️ マスに重複があります：${listText}（別の内容に変更することをおすすめします）`;
+                banner.classList.remove('hidden');
+            } else {
+                banner.classList.add('hidden');
+                banner.textContent = '';
+            }
+        }
+
+        // 指定した値が他のマスと重複しているか判定
+        function isDuplicateWithOtherCell(val, excludeIndex) {
+            const trimmed = val.trim();
+            if (!trimmed) return false;
+            return state.cells.some((c, idx) => idx !== excludeIndex && !c.isFree && c.value.trim() === trimmed);
+        }
+
+        // 編集モーダル内のリアルタイム重複警告を更新
+        function updateEditDuplicateWarning() {
+            const warnEl = document.getElementById('edit-warning');
+            if (state.editingIndex === null) {
+                warnEl.classList.add('hidden');
+                return;
+            }
+            let val = document.getElementById('edit-input').value.trim();
+            if (state.theme === 'number' && /^\d+$/.test(val)) {
+                val = String(parseInt(val, 10));
+            }
+            if (isDuplicateWithOtherCell(val, state.editingIndex)) {
+                warnEl.textContent = '⚠️ この内容はすでに他のマスに入力されています（重複注意）';
+                warnEl.classList.remove('hidden');
+            } else {
+                warnEl.classList.add('hidden');
+                warnEl.textContent = '';
+            }
+        }
+
+        // 編集値をマスに反映して保存
+        function applyEditValue(val) {
+            if (state.editingIndex === null) return;
+            state.cells[state.editingIndex].value = val;
+            closeEditModal();
+            saveSessionState();
+            renderBoard();
+        }
+
         function saveEditModal() {
             if (state.editingIndex === null) return;
             const val = document.getElementById('edit-input').value.trim();
             const errEl = document.getElementById('edit-error');
+            let normalizedVal = val;
 
             // 数字モード時は 0〜75 の整数のみ許可
             if (state.theme === 'number' && val !== '') {
@@ -1587,14 +1717,22 @@
                     errEl.classList.remove('hidden');
                     return;
                 }
-                state.cells[state.editingIndex].value = String(num);
-            } else {
-                state.cells[state.editingIndex].value = val;
+                normalizedVal = String(num);
             }
 
-            closeEditModal();
-            saveSessionState();
-            renderBoard();
+            if (isDuplicateWithOtherCell(normalizedVal, state.editingIndex)) {
+                showMessage(
+                    '入力内容が重複しています',
+                    `「${normalizedVal}」はすでに他のマスに入力されています。このまま決定してもよろしいですか？`,
+                    [
+                        { text: '修正する', style: 'secondary' },
+                        { text: 'このまま決定', style: 'primary', action: () => applyEditValue(normalizedVal) }
+                    ]
+                );
+                return;
+            }
+
+            applyEditValue(normalizedVal);
         }
 
         // ==========================================
